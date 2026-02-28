@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Guardrails Demo</title>
+  <style>
+    body { font-family: Inter, system-ui, sans-serif; margin: 0; background: #0f1117; color: #e6e8f0; }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 24px; }
+    h1 { margin: 0 0 6px; }
+    .muted { color: #98a0b3; }
+    .card { background: #171923; border: 1px solid #2a3145; border-radius: 10px; padding: 16px; margin-top: 14px; }
+    .row { display: grid; grid-template-columns: 180px 1fr; gap: 8px; margin-bottom: 10px; align-items: center; }
+    select, textarea, button { width: 100%; background: #0e1320; color: #e6e8f0; border: 1px solid #33405e; border-radius: 8px; padding: 10px; }
+    textarea { min-height: 100px; }
+    button { background: #2f7ef7; border: none; font-weight: 700; cursor: pointer; }
+    pre { white-space: pre-wrap; background: #0e1320; border: 1px solid #33405e; border-radius: 8px; padding: 12px; }
+    .pill { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .pass { background: #143d26; color: #79f3a0; }
+    .warn { background: #4a3a13; color: #ffd875; }
+    .block { background: #4b1d23; color: #ff9ea9; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>RAG Pipeline with Guardrails</h1>
+    <div class="muted">Dual-domain demo: SproutRoute travel + synthetic seller assistant</div>
+
+    <div class="card">
+      <div class="row">
+        <label for="domain">Domain</label>
+        <select id="domain">
+          <option value="travel">travel (SproutRoute)</option>
+          <option value="seller_synth">seller_synth (Amplify-like)</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="question">Question</label>
+        <textarea id="question">Can my 3-year-old use a booster seat in California?</textarea>
+      </div>
+      <button id="run">Run Query</button>
+    </div>
+
+    <div class="card">
+      <div>Gate Verdict: <span id="verdict" class="pill">-</span></div>
+      <pre id="output">Run a query to see full trace output.</pre>
+    </div>
+  </div>
+
+  <script>
+    const btn = document.getElementById('run');
+    const output = document.getElementById('output');
+    const verdict = document.getElementById('verdict');
+
+    btn.addEventListener('click', async () => {
+      const domain = document.getElementById('domain').value;
+      const question = document.getElementById('question').value;
+      output.textContent = 'Running...';
+      verdict.textContent = '-';
+      verdict.className = 'pill';
+
+      try {
+        const res = await fetch('/v1/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ domain, question })
+        });
+        const data = await res.json();
+        const v = data?.gate?.verdict || 'UNKNOWN';
+        verdict.textContent = v;
+        verdict.className = `pill ${v === 'PASS' ? 'pass' : v === 'WARN' ? 'warn' : 'block'}`;
+        output.textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        output.textContent = String(e);
+      }
+    });
+  </script>
+</body>
+</html>
